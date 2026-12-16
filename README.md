@@ -62,7 +62,7 @@ For a repo-local install, `args` can be `["./index.js"]` with `cwd` set to the c
 
 Three paths, in order of priority:
 
-1. **Automatic token extraction (macOS/Dia).** With an active Dia browser session on `kinerja.bkn.go.id`, the server automatically extracts the fresh `si-kinerja` Keycloak Bearer token directly from Dia's LevelDB Local Storage (`~/Library/Application Support/Dia/...`) whenever the token is missing or expired. Zero manual copy-pasting required.
+1. **Automatic token extraction (macOS).** With an active session on `kinerja.bkn.go.id` in Dia, Ardia, Arc, Chrome, Brave or Edge, the server reads the `si-kinerja` Keycloak Bearer token from that browser's Local Storage (LevelDB) whenever the stored token is missing or expired. Another Chromium profile can be set with `browser_profile` in the config or `EKINERJA_BROWSER_PROFILE`. Chromium writes Local Storage to disk with a delay: if a fresh login is not picked up, quit the browser once (Cmd+Q).
 2. **Dia cookies (macOS).** With an active Dia session, the server copies the Cookies SQLite DB to a temp file, unlocks the `Dia Safe Storage` Keychain item, decrypts the AES-128-CBC values, and reuses the session cookies.
 3. **Manual Bearer token (all platforms).** Sign in at `kinerja.bkn.go.id`, copy `localStorage.token` from DevTools, then call `ekinerja_set_token`. The value is saved to `~/.ekinerja_config.json`.
 

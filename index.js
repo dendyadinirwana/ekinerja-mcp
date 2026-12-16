@@ -165,53 +165,75 @@ function isJwtValid(tok) {
   }
 }
 
-/**
- * Automatically extracts fresh e-Kinerja Bearer token from Dia browser's LevelDB Local Storage
- */
-function getDiaToken() {
-  if (DISABLE_BROWSER || process.platform !== 'darwin') return null;
-  try {
-    const ldbDir = path.join(os.homedir(), 'Library/Application Support/Dia/User Data/Default/Local Storage/leveldb');
-    if (!fs.existsSync(ldbDir)) return null;
+// Chromium-based browser profiles (relative to ~/Library/Application Support) searched for a stored token.
+const BROWSER_PROFILES = [
+  'Dia/User Data/Default',
+  'com.ardia.browser/Chromium/Default',
+  'Arc/User Data/Default',
+  'Google/Chrome/Default',
+  'BraveSoftware/Brave-Browser/Default',
+  'Microsoft Edge/Default'
+];
 
-    const files = fs.readdirSync(ldbDir)
-      .filter(f => f.endsWith('.ldb') || f.endsWith('.log'))
-      .map(f => ({ name: f, time: fs.statSync(path.join(ldbDir, f)).mtimeMs }))
-      .sort((a, b) => b.time - a.time);
+const TOKEN_KEYS = [
+  '_https://kinerja.bkn.go.id\x00\x01token',
+  '_https://asndigital.bkn.go.id\x00\x01token',
+  '_https://asndigital.bkn.go.id\x00\x01sso_token'
+].map((k) => Buffer.from(k));
 
-    const target = Buffer.from('_https://kinerja.bkn.go.id\x00\x01token');
-    let bestToken = null;
-    let bestExp = 0;
+function browserProfileDirs() {
+  const custom = process.env.EKINERJA_BROWSER_PROFILE || loadConfig().browser_profile;
+  const support = path.join(os.homedir(), 'Library/Application Support');
+  const dirs = BROWSER_PROFILES.map((p) => path.join(support, p));
+  return custom ? [custom, ...dirs] : dirs;
+}
 
-    for (const file of files) {
-      const fullPath = path.join(ldbDir, file.name);
-      const data = fs.readFileSync(fullPath);
+/** Finds the freshest valid si-kinerja JWT in one profile's Local Storage LevelDB. */
+function tokenFromProfile(profileDir) {
+  const ldbDir = path.join(profileDir, 'Local Storage', 'leveldb');
+  if (!fs.existsSync(ldbDir)) return null;
+  const now = Math.floor(Date.now() / 1000);
+  let best = null;
+  for (const name of fs.readdirSync(ldbDir).filter((f) => f.endsWith('.ldb') || f.endsWith('.log'))) {
+    let data;
+    try {
+      data = fs.readFileSync(path.join(ldbDir, name));
+    } catch (e) {
+      continue;
+    }
+    for (const target of TOKEN_KEYS) {
       let idx = 0;
-      while (true) {
-        idx = data.indexOf(target, idx);
-        if (idx === -1) break;
-        const sub = data.subarray(idx, idx + 4000).toString('utf8');
-        const match = sub.match(/eyJ[a-zA-Z0-9_\-]+\.eyJ[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+/);
+      while ((idx = data.indexOf(target, idx)) !== -1) {
+        const match = data.subarray(idx, idx + 4000).toString('utf8').match(/eyJ[a-zA-Z0-9_\-]+\.eyJ[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+/);
         if (match) {
-          const jwt = match[0];
           try {
-            const p = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString('utf8'));
-            if (p.azp === 'si-kinerja' && p.exp && p.exp > Math.floor(Date.now() / 1000)) {
-              if (p.exp > bestExp) {
-                bestExp = p.exp;
-                bestToken = jwt;
-              }
-            }
+            const p = JSON.parse(Buffer.from(match[0].split('.')[1], 'base64url').toString('utf8'));
+            if (p.azp === 'si-kinerja' && p.exp > now && (!best || p.exp > best.exp)) best = { token: match[0], exp: p.exp };
           } catch (e) {}
         }
         idx += target.length;
       }
-      if (bestToken && bestExp > Math.floor(Date.now() / 1000) + 3600) break;
     }
-    return bestToken;
-  } catch (err) {
-    return null;
   }
+  return best;
+}
+
+/**
+ * Extracts a fresh e-Kinerja Bearer token from the Local Storage of a logged-in
+ * Chromium browser (Dia, Ardia, Arc, Chrome, Brave, Edge, or `browser_profile`).
+ */
+function getDiaToken() {
+  if (DISABLE_BROWSER || process.platform !== 'darwin') return null;
+  let best = null;
+  for (const dir of browserProfileDirs()) {
+    try {
+      const found = tokenFromProfile(dir);
+      if (found && (!best || found.exp > best.exp)) best = found;
+    } catch (err) {
+      // unreadable profile: try the next one
+    }
+  }
+  return best ? best.token : null;
 }
 
 async function getSanctumCookies() {
@@ -1067,7 +1089,7 @@ async function handleToolCall(name, args) {
       if (res.status === 200) {
         return text(`Autentikasi Aktif.\nData Profil:\n${JSON.stringify(res.data, null, 2)}`);
       }
-      return text(`Autentikasi Belum Aktif (Status ${res.status}).\nSilakan set token menggunakan tool 'ekinerja_set_token'.\nDetail: ${JSON.stringify(res.data)}`, true);
+      return text(`Autentikasi Belum Aktif (Status ${res.status}).\nLogin di kinerja.bkn.go.id lewat browser (Dia, Ardia, Arc, Chrome, Brave, Edge), lalu coba lagi. Kalau token tetap tidak terbaca, tutup browser sepenuhnya (Cmd+Q) supaya datanya tersimpan ke disk, atau set token manual dengan 'ekinerja_set_token'.\nDetail: ${JSON.stringify(res.data)}`, true);
     }
 
     case 'ekinerja_set_token': {
