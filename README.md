@@ -13,7 +13,7 @@ A dependency-free [Model Context Protocol](https://modelcontextprotocol.io) serv
 
 ## Features
 
-- **8 tools** covering the daily-activity workflow end to end: profile check, SKP, RHK, Renaksi, read/add/delete daily progress.
+- **10 tools** covering the daily-activity workflow end to end: profile check, SKP, RHK, Renaksi, read/add/delete daily progress.
 - **Zero runtime dependencies** — plain Node.js standard library, one file, no build step.
 - **JSON-RPC 2.0 over stdio** (`protocolVersion: 2024-11-05`), compatible with any MCP client.
 - **Automatic token & cookie acquisition** on macOS: extracts fresh Keycloak SSO Bearer tokens directly from Dia browser's LevelDB storage, reads and decrypts session cookies from the Dia SQLite profile, and automatically refreshes expired credentials without manual interaction.
@@ -80,11 +80,13 @@ chmod 600 ~/.ekinerja_config.json
 |---|---|---|
 | `ekinerja_status` | — | Checks the session and returns the logged-in employee's short profile. |
 | `ekinerja_set_token` | `token` | Stores a Bearer JWT from `localStorage.token`. |
+| `ekinerja_form_context` | `date` | One call before filling the form: active SKP, the RHK of each, and the activities already filed that day. |
 | `ekinerja_list_skp` | `date` | Lists active SKP for a date (`YYYY-MM-DD`, defaults to today). |
 | `ekinerja_list_rhk` | `skp_id` | Lists the RHK belonging to one SKP. |
 | `ekinerja_list_renaksi` | `skp_id`, `periode_id` | Lists Renaksi for a SKP and period. |
 | `ekinerja_get_daily_activities` | `skp_id`, `date` | Reads existing daily activity logs for a date. |
-| `ekinerja_add_daily_activity` | `skp_id`, `date`, `kegiatan`, `start`, `end` + optional `rhk_id`, `rhk_bagian`, `renaksi_id`, `periode_id`, `indikator_id`, `satuan_activity`, `realisasi_activity`, `is_selesai`, `bukti_eviden` | Files a daily progress entry. Defaults: `realisasi_activity: 1`, `satuan_activity: "Kegiatan"`, `is_selesai: "0"`. |
+| `ekinerja_add_daily_activity` | `skp_id`, `date`, `kegiatan`, `start`, `end` + optional `rhk_id`, `rhk_bagian`, `renaksi_id`, `periode_id`, `indikator_id`, `satuan_activity`, `realisasi_activity`, `is_selesai`, `bukti_eviden` | Files a daily progress entry. Defaults: `realisasi_activity: 1`, `satuan_activity: "Kegiatan"`, `is_selesai: "0"`. `dry_run: true` validates and shows the payload without sending. |
+| `ekinerja_add_daily_activities` | `items[]` + shared defaults (`skp_id`, `date`, `rhk_id`, ...), `dry_run` | Files a whole day at once. Every item is validated first (time format, end after start, overlapping hours); if any fails, nothing is sent. Stops early on 401/403. |
 | `ekinerja_delete_daily_activity` | `activity_id` | Deletes a daily entry filed by mistake. |
 
 ### Example session
@@ -96,7 +98,24 @@ assistant > ekinerja_list_skp { "date": "2026-11-11" }
           > ...
 ```
 
-For a report, the usual flow is `ekinerja_list_skp` → `ekinerja_list_rhk` → `ekinerja_list_renaksi` → `ekinerja_add_daily_activity`.
+For a report, the shortest flow is `ekinerja_form_context` → `ekinerja_add_daily_activities` (try it with `dry_run: true` first). The step-by-step flow `ekinerja_list_skp` → `ekinerja_list_rhk` → `ekinerja_list_renaksi` → `ekinerja_add_daily_activity` still works.
+
+Failed API calls (401, 422, 5xx, timeouts) come back with `isError: true` and a short hint, so the assistant can tell a rejected entry from a saved one. Dates default to today in WIB (Asia/Jakarta).
+
+### Offline simulation
+
+```bash
+npm run simulate
+```
+
+Starts a local mock of the e-Kinerja API and runs the full workflow against it: login, form context, single and batch input, dry run, validation errors, a 422 from the server, delete, and an expired token. Nothing is sent to `kinerja.bkn.go.id`.
+
+| Environment variable | Purpose |
+|---|---|
+| `EKINERJA_BASE_URL` | API base URL (default `https://kinerja.bkn.go.id`). |
+| `EKINERJA_CONFIG_PATH` | Config file path (default `~/.ekinerja_config.json`). |
+| `EKINERJA_DISABLE_BROWSER=1` | Skip Dia token and cookie extraction. |
+| `EKINERJA_TIMEOUT_MS` | Request timeout (default `30000`). |
 
 ## How it works
 
