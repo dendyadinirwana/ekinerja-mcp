@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node index.js",
-    "test": "node test/smoke.mjs && node test/simulation.mjs",
+    "test": "node test/smoke.mjs && node test/simulation.mjs && node test/evidence.mjs",
     "simulate": "node test/simulation.mjs"
   },
   "engines": {

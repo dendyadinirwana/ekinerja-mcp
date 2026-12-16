@@ -18,6 +18,8 @@ const EXPECTED_TOOLS = [
   'ekinerja_get_daily_activities',
   'ekinerja_add_daily_activity',
   'ekinerja_add_daily_activities',
+  'ekinerja_draft_from_evidence',
+  'ekinerja_set_evidence_dir',
   'ekinerja_delete_daily_activity'
 ];
 

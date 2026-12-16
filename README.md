@@ -13,7 +13,7 @@ A dependency-free [Model Context Protocol](https://modelcontextprotocol.io) serv
 
 ## Features
 
-- **10 tools** covering the daily-activity workflow end to end: profile check, SKP, RHK, Renaksi, read/add/delete daily progress.
+- **12 tools** covering the daily-activity workflow end to end: profile check, SKP, RHK, Renaksi, read/add/delete daily progress.
 - **Zero runtime dependencies** — plain Node.js standard library, one file, no build step.
 - **JSON-RPC 2.0 over stdio** (`protocolVersion: 2024-11-05`), compatible with any MCP client.
 - **Automatic token & cookie acquisition** on macOS: extracts fresh Keycloak SSO Bearer tokens directly from Dia browser's LevelDB storage, reads and decrypts session cookies from the Dia SQLite profile, and automatically refreshes expired credentials without manual interaction.
@@ -87,6 +87,8 @@ chmod 600 ~/.ekinerja_config.json
 | `ekinerja_get_daily_activities` | `skp_id`, `date` | Reads existing daily activity logs for a date. |
 | `ekinerja_add_daily_activity` | `skp_id`, `date`, `kegiatan`, `start`, `end` + optional `rhk_id`, `rhk_bagian`, `renaksi_id`, `periode_id`, `indikator_id`, `satuan_activity`, `realisasi_activity`, `is_selesai`, `bukti_eviden` | Files a daily progress entry. Defaults: `realisasi_activity: 1`, `satuan_activity: "Kegiatan"`, `is_selesai: "0"`. `dry_run: true` validates and shows the payload without sending. |
 | `ekinerja_add_daily_activities` | `items[]` + shared defaults (`skp_id`, `date`, `rhk_id`, ...), `dry_run` | Files a whole day at once. Every item is validated first (time format, end after start, overlapping hours); if any fails, nothing is sent. Stops early on 401/403. |
+| `ekinerja_draft_from_evidence` | `date`, optional `max_kegiatan`, `skp_id` | Builds a day's draft from `Rekap-Evidence-*.xlsx` in your evidence folder: descriptions, 08:00-12:00 / 13:00-17:00 slots, `renaksi_id`, `rhk_id` and a `bukti_eviden` link per item, plus warnings for anything to check. Sends nothing. |
+| `ekinerja_set_evidence_dir` | `path` | Saves the path of the evidence folder. Optional: the server looks for a `05-Evidence` folder under Google Drive for desktop on its own. |
 | `ekinerja_delete_daily_activity` | `activity_id` | Deletes a daily entry filed by mistake. |
 
 ### Example session
@@ -102,6 +104,20 @@ For a report, the shortest flow is `ekinerja_form_context` → `ekinerja_add_dai
 
 Failed API calls (401, 422, 5xx, timeouts) come back with `isError: true` and a short hint, so the assistant can tell a rejected entry from a saved one. Dates default to today in WIB (Asia/Jakarta).
 
+### Filing from your evidence folder
+
+If you keep a daily recap of evidence (`Rekap-Evidence-YYYYMMDD.xlsx` in `<month>/<YYYYMMDD>/`, or `Rekap-Evidence-YYYYMM-gabungan.xlsx` in the month folder, e.g. `11 November/`), the whole day takes two calls:
+
+```text
+user      > Isi e-Kinerja tanggal 2 November dari evidence, dry run dulu.
+assistant > ekinerja_draft_from_evidence { "date": "2026-11-02" }
+          > ekinerja_add_daily_activities { ...draft, "skp_id": "<skp_id>", "dry_run": true }
+```
+
+- The recap's first sheet needs at least `Tanggal` and `Isi Pesan`. `Jam Pesan (WIB)`, `Jenis Kegiatan`, `Jenis Evidence`, `Nama File` and `Link Drive` are used when present.
+- The evidence link is the first `Link Drive` URL. Without one, on macOS the Google Drive file id of the file named in `Nama File` (under `dokumen/` or `media/`) is used. Folder links built from a date name are ignored and reported, never filed.
+- Renaksi are matched by keywords from a catalog: `renaksi_catalog` in `~/.ekinerja_config.json`, else `renaksi_catalog.json` in the evidence folder, else `RENAKSI_CATALOG` in an `ekin_processor.py` there. Each entry is `{ "id", "rhk_id", "deskripsi", "satuan", "keywords": [...] }`. Rows with no keyword match fall back to `renaksi_default_id`, an entry with `"default": true`, or the processor's own default, and are flagged.
+
 ### Offline simulation
 
 ```bash
@@ -116,6 +132,9 @@ Starts a local mock of the e-Kinerja API and runs the full workflow against it: 
 | `EKINERJA_CONFIG_PATH` | Config file path (default `~/.ekinerja_config.json`). |
 | `EKINERJA_DISABLE_BROWSER=1` | Skip Dia token and cookie extraction. |
 | `EKINERJA_TIMEOUT_MS` | Request timeout (default `30000`). |
+| `EKINERJA_EVIDENCE_DIR` | Evidence folder (overrides `evidence_dir` in the config). |
+
+`npm test` also runs `test/evidence.mjs`, which builds a made-up evidence folder with `.xlsx` recaps and checks the draft.
 
 ## How it works
 
