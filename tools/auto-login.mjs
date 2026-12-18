@@ -17,12 +17,33 @@ const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 function base32Decode(s){const clean=String(s).toUpperCase().replace(/[^A-Z2-7]/g,'');let bits=0,val=0;const out=[];for(const c of clean){val=(val<<5)|A.indexOf(c);bits+=5;if(bits>=8){out.push((val>>>(bits-8))&255);bits-=8;}}return Buffer.from(out);}
 export function totp(secret,at=Date.now()){const raw=String(secret).startsWith('otpauth://')?new URL(secret).searchParams.get('secret'):secret;const counter=Math.floor(at/1000/30);const msg=Buffer.alloc(8);msg.writeBigUInt64BE(BigInt(counter));const h=crypto.createHmac('sha1',base32Decode(raw)).update(msg).digest();const o=h[h.length-1]&15;return String((((h[o]&127)<<24)|(h[o+1]<<16)|(h[o+2]<<8)|h[o+3])%1000000).padStart(6,'0');}
 
+function loadDotEnv(){
+  // Baca .env di folder repo / cwd / home. Nilai tidak pernah dicetak.
+  const dirs=[process.cwd(),path.dirname(new URL(import.meta.url).pathname),path.join(path.dirname(new URL(import.meta.url).pathname),'..'),os.homedir()];
+  for(const d of dirs){
+    try{
+      const txt=fs.readFileSync(path.join(d,'.env'),'utf8');
+      const env={};
+      for(const line of txt.split(/\r?\n/)){
+        const m=line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+        if(m)env[m[1]]=m[2].replace(/^["']|["']$/g,'');
+      }
+      const nip=env.EKINERJA_NIP||env.NIP||env.USERNAME;
+      const password=env.EKINERJA_PASSWORD||env.PASSWORD;
+      const otp_secret=env.EKINERJA_TOTP_SECRET||env.TOTP_SECRET||env.OTP_SECRET||env.SECRET_2FA||env.TWO_FA_SECRET;
+      if(nip&&password&&otp_secret)return {nip,password,otp_secret};
+    }catch{}
+  }
+  return null;
+}
 function loadCreds(){
   if(process.env.EKINERJA_NIP&&process.env.EKINERJA_PASSWORD&&process.env.EKINERJA_TOTP_SECRET)
     return {nip:process.env.EKINERJA_NIP,password:process.env.EKINERJA_PASSWORD,otp_secret:process.env.EKINERJA_TOTP_SECRET};
+  const fromEnv=loadDotEnv();
+  if(fromEnv)return fromEnv;
   const p=process.env.EKINERJA_SAFECARD_PATH||path.join(os.homedir(),'.ekinerja_safecard.json');
   try{const c=JSON.parse(fs.readFileSync(p,'utf8'));if(c.nip&&c.password&&c.otp_secret)return c;}catch{}
-  throw new Error('Kredensial belum ada. Isi env EKINERJA_NIP/EKINERJA_PASSWORD/EKINERJA_TOTP_SECRET atau file ~/.ekinerja_safecard.json (chmod 600). Jangan taruh di repo atau chat.');
+  throw new Error('Kredensial belum ketemu. Script mencari env, file .env di folder repo, lalu ~/.ekinerja_safecard.json. Cek nama variabelnya: EKINERJA_NIP, EKINERJA_PASSWORD, EKINERJA_TOTP_SECRET.');
 }
 function browserBinary(){
   if(process.env.EKINERJA_BROWSER&&fs.existsSync(process.env.EKINERJA_BROWSER))return process.env.EKINERJA_BROWSER;
