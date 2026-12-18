@@ -165,10 +165,15 @@ async function captureViaBrowser() {
   ], { detached: true, stdio: 'ignore' });
   child.unref();
   console.log('Membuka browser:', bin);
+  if (/ardia|dia\.app/i.test(bin)) {
+    console.log('Catatan: Ardia/Dia berbasis WebKit, jalur tangkap otomatis butuh browser Chromium (Chrome/Edge/Brave/Arc). Kalau scanning tidak bergerak, jalankan lagi dan pilih Chrome atau Edge.');
+  }
   console.log('Login e-Kinerja seperti biasa sampai masuk halaman SKP...');
   const deadline = Date.now() + 10 * 60 * 1000;
   const attached = new Set();
   let captured = null;
+  let cdpSeen = false;
+  const startedAt = Date.now();
   let lastBeat = 0;
   console.log('Memindai request e-Kinerja... login sampai halaman SKP terbuka, script menunggu di sini.');
   while (Date.now() < deadline) {
@@ -181,7 +186,11 @@ async function captureViaBrowser() {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/list`);
       tabs = await res.json();
+      cdpSeen = true;
     } catch { /* browser belum siap */ }
+    if (!cdpSeen && Date.now() - startedAt > 20000) {
+      throw new Error('Browser terbuka tapi tidak membuka jalur DevTools Protocol (port ' + port + ' diam). Browser ini kemungkinan bukan Chromium, misalnya Ardia/Dia WebKit. Token TIDAK diambil. Jalankan lagi dan pilih Chrome atau Edge.');
+    }
     if (captured) return captured;
     for (const tab of tabs) {
       if (!tab.webSocketDebuggerUrl || attached.has(tab.id)) continue;
