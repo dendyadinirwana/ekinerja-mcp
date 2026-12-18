@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// Login otomatis e-Kinerja: NIP + password + TOTP lokal -> Bearer token.
+// Kredensial TIDAK pernah dicetak dan TIDAK diekspos sebagai tool MCP.
+// Sumber kredensial (pilih satu):
+//   env: EKINERJA_NIP, EKINERJA_PASSWORD, EKINERJA_TOTP_SECRET
+//   file: ~/.ekinerja_safecard.json {nip,password,otp_secret} chmod 600
+// Secret boleh base32 polos atau otpauth:// URI. TOTP dihitung lokal
+// (RFC 6238), tidak ada panggilan ke 2fa.live atau pihak ketiga mana pun.
+// Butuh Node 22+ dan browser Chromium (Chrome/Edge/Brave/Arc).
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+
+const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function base32Decode(s){const clean=String(s).toUpperCase().replace(/[^A-Z2-7]/g,'');let bits=0,val=0;const out=[];for(const c of clean){val=(val<<5)|A.indexOf(c);bits+=5;if(bits>=8){out.push((val>>>(bits-8))&255);bits-=8;}}return Buffer.from(out);}
+export function totp(secret,at=Date.now()){const raw=String(secret).startsWith('otpauth://')?new URL(secret).searchParams.get('secret'):secret;const counter=Math.floor(at/1000/30);const msg=Buffer.alloc(8);msg.writeBigUInt64BE(BigInt(counter));const h=crypto.createHmac('sha1',base32Decode(raw)).update(msg).digest();const o=h[h.length-1]&15;return String((((h[o]&127)<<24)|(h[o+1]<<16)|(h[o+2]<<8)|h[o+3])%1000000).padStart(6,'0');}
+
+function loadCreds(){
+  if(process.env.EKINERJA_NIP&&process.env.EKINERJA_PASSWORD&&process.env.EKINERJA_TOTP_SECRET)
+    return {nip:process.env.EKINERJA_NIP,password:process.env.EKINERJA_PASSWORD,otp_secret:process.env.EKINERJA_TOTP_SECRET};
+  const p=process.env.EKINERJA_SAFECARD_PATH||path.join(os.homedir(),'.ekinerja_safecard.json');
+  try{const c=JSON.parse(fs.readFileSync(p,'utf8'));if(c.nip&&c.password&&c.otp_secret)return c;}catch{}
+  throw new Error('Kredensial belum ada. Isi env EKINERJA_NIP/EKINERJA_PASSWORD/EKINERJA_TOTP_SECRET atau file ~/.ekinerja_safecard.json (chmod 600). Jangan taruh di repo atau chat.');
+}
+function browserBinary(){
+  if(process.env.EKINERJA_BROWSER&&fs.existsSync(process.env.EKINERJA_BROWSER))return process.env.EKINERJA_BROWSER;
+  const cands=process.platform==='darwin'
+    ?['Google Chrome','Microsoft Edge','Brave Browser','Arc'].flatMap(n=>[`/Applications/${n}.app/Contents/MacOS/${n}`,path.join(os.homedir(),`Applications/${n}.app/Contents/MacOS/${n}`)])
+    :process.platform==='win32'
+    ?['Google\\Chrome\\Application\\chrome.exe','Microsoft\\Edge\\Application\\msedge.exe'].map(p=>path.join(process.env.LOCALAPPDATA||'',p))
+    :['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/microsoft-edge'];
+  return cands.find(p=>fs.existsSync(p))||null;
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function main(){
+  const creds=loadCreds();
+  const bin=browserBinary();
+  if(!bin)throw new Error('Browser Chromium tidak ditemukan. Install Chrome/Edge atau set EKINERJA_BROWSER.');
+  const port=9333, profile=path.join(os.homedir(),'.ekinerja-browser-profile');
+  console.log('Membuka browser:',bin);
+  spawn(bin,[`--remote-debugging-port=${port}`,`--user-data-dir=${profile}`,'--no-first-run','https://kinerja.bkn.go.id/skp'],{detached:true,stdio:'ignore'}).unref();
+  const deadline=Date.now()+5*60*1000;
+  let captured=null, filledLogin=false, filledOtp=false;
+  while(Date.now()<deadline&&!captured){
+    let tabs=[];try{tabs=await(await fetch(`http://127.0.0.1:${port}/json/list`)).json();}catch{}
+    for(const tab of tabs.filter(t=>t.type==='page'&&t.webSocketDebuggerUrl)){
+      captured=await driveTab(tab,creds,{filledLogin,filledOtp}).catch(()=>null);
+      if(captured)break;
+    }
+    if(!captured)await sleep(2000);
+  }
+  if(!captured)throw new Error('Token tidak tertangkap. Login mungkin butuh captcha/langkah manual. Token TIDAK diambil.');
+  const cfgPath=path.join(os.homedir(),'.ekinerja_config.json');
+  fs.writeFileSync(cfgPath,JSON.stringify({token:captured},null,2)+'\n',{mode:0o600});
+  try{fs.chmodSync(cfgPath,0o600);}catch{}
+  console.log('BERHASIL. Token tersimpan di ~/.ekinerja_config.json, MCP siap dipakai.');
+}
+function driveTab(tab,creds,state){
+  return new Promise(resolve=>{
+    const ws=new WebSocket(tab.webSocketDebuggerUrl);let id=0;const pending=new Map();
+    const send=(method,params={})=>new Promise(r=>{const i=++id;pending.set(i,r);ws.send(JSON.stringify({id:i,method,params}));});
+    const timer=setTimeout(()=>{try{ws.close();}catch{}resolve(null);},15000);
+    const done=v=>{clearTimeout(timer);try{ws.close();}catch{}resolve(v);};
+    ws.onopen=async()=>{
+      await send('Network.enable');await send('Runtime.enable');
+      // Isi form generik: field teks pertama = NIP, password, lalu OTP.
+      const expr=`(()=>{const set=(el,v)=>{if(!el)return false;el.focus();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return true;};
+        const pw=document.querySelector('input[type=password]');
+        const texts=[...document.querySelectorAll('input[type=text],input:not([type]),input[type=tel],input[type=number]')].filter(e=>e.offsetParent);
+        const otp=texts.find(e=>/otp|kode|token|mfa/i.test((e.name||'')+(e.id||'')+(e.placeholder||'')));
+        let acted='';
+        if(pw&&texts.length&&!${state.filledLogin}){set(texts[0],${JSON.stringify('__NIP__')});set(pw,${JSON.stringify('__PW__')});acted='login';}
+        else if(otp&&!pw&&!${state.filledOtp}){set(otp,${JSON.stringify('__OTP__')});acted='otp';}
+        if(acted){const btn=document.querySelector('button[type=submit],input[type=submit],button');if(btn)setTimeout(()=>btn.click(),400);}
+        return acted;})()`
+        .replace('__NIP__',creds.nip).replace('__PW__',creds.password).replace('__OTP__',totp(creds.otp_secret));
+      const r=await send('Runtime.evaluate',{expression:expr,returnByValue:true});
+      const acted=r?.result?.result?.value;
+      if(acted==='login')state.filledLogin=true;
+      if(acted==='otp')state.filledOtp=true;
+    };
+    ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch{return;}
+      if(m.id&&pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id);return;}
+      const headers=m.params?.request?.headers||m.params?.headers;const url=m.params?.request?.url||'';
+      if(!headers||(url&&!String(url).includes('kinerja.bkn.go.id')))return;
+      const auth=headers.Authorization||headers.authorization;
+      if(auth?.startsWith('Bearer '))done(auth.slice(7));};
+    ws.onerror=()=>done(null);
+  });
+}
+if(import.meta.url===`file://${process.argv[1]}`)main().catch(e=>{console.error('Gagal:',e.message);process.exit(1);});

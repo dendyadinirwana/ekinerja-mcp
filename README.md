@@ -281,3 +281,17 @@ git push origin main --tags
 ## License
 
 MIT. Free and open source — use it, fork it, ship it. See [LICENSE](LICENSE).
+
+### Login otomatis (safecard)
+
+`tools/auto-login.mjs` login sendiri pakai NIP + password + OTP TOTP lokal,
+lalu menyimpan Bearer token ke `~/.ekinerja_config.json`. Kredensial dibaca
+dari env `EKINERJA_NIP`, `EKINERJA_PASSWORD`, `EKINERJA_TOTP_SECRET`, atau
+file `~/.ekinerja_safecard.json` (`{"nip","password","otp_secret"}`, chmod
+600). Secret boleh base32 polos atau `otpauth://` URI. OTP dihitung lokal
+(RFC 6238), tidak ada panggilan ke 2fa.live. Kredensial tidak pernah
+dicetak dan tidak diekspos sebagai tool MCP. Butuh Node 22+ dan Chrome/Edge.
+
+```bash
+node tools/auto-login.mjs
+```
