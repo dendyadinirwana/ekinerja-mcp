@@ -1,0 +1,14 @@
+#!/bin/bash
+DIR="$(cd "$(dirname "$0")/../Resources" && pwd)"
+NODE="$(command -v node || echo /opt/homebrew/bin/node)"
+if [ ! -x "$NODE" ]; then NODE=/usr/local/bin/node; fi
+if [ ! -x "$NODE" ]; then
+  osascript -e 'display alert "Node.js belum terpasang" message "Install Node.js 22 ke atas dari nodejs.org, lalu double-click lagi."'
+  exit 1
+fi
+osascript <<OSA
+tell application "Terminal"
+  activate
+  do script "\"$NODE\" \"$DIR/get-token.mjs\"; echo; echo 'Selesai. Token ada di clipboard kalau berhasil.'"
+end tell
+OSA

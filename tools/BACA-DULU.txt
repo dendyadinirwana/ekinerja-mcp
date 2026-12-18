@@ -1,0 +1,13 @@
+Ambil Token e-Kinerja - tinggal double-click
+
+macOS: double-click "Ambil Token e-Kinerja.app"
+Windows: double-click "Ambil Token e-Kinerja.bat" (file get-token.mjs harus tetap di folder yang sama)
+
+Syarat: Node.js 22 ke atas terpasang (nodejs.org), dan Chrome atau Edge ada di komputer.
+
+Cara kerja: script memindai profil browser untuk token yang masih berlaku.
+Kalau tidak ada, Chrome/Edge dibuka, login e-Kinerja sampai masuk SKP,
+token tertangkap otomatis dan tersalin ke clipboard.
+Tempel token ke kartu aman Muse atau ekinerja_set_token. Jangan tempel ke chat biasa.
+
+Kalau macOS bilang app dari developer tidak dikenal: klik kanan app, pilih Open, lalu Open lagi.

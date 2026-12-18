@@ -104,8 +104,9 @@ Three paths, in order of priority:
 node tools/get-token.mjs          # or: npm run token
 ```
 
-On macOS you can double-click `tools/get-token.command`, on Windows
-`tools/get-token.bat`. The script first scans your Chromium browser
+Or just double-click: `tools/Ambil Token e-Kinerja.app` on macOS
+(first time: right-click, Open, Open again, since it is unsigned),
+`tools/Ambil Token e-Kinerja.bat` on Windows. See `tools/BACA-DULU.txt`. The script first scans your Chromium browser
 profiles (Dia, Ardia, Arc, Chrome, Brave, Edge) for a still-valid
 `si-kinerja` token. If none is found, it opens Chrome or Edge with a
 dedicated profile, waits for you to sign in to e-Kinerja, and captures
