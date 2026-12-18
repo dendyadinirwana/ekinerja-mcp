@@ -166,40 +166,70 @@ async function captureViaBrowser() {
   child.unref();
   console.log('Membuka browser:', bin);
   console.log('Login e-Kinerja seperti biasa sampai masuk halaman SKP...');
-  const deadline = Date.now() + 5 * 60 * 1000;
-  let wsUrl = null;
-  while (Date.now() < deadline && !wsUrl) {
+  const deadline = Date.now() + 10 * 60 * 1000;
+  const attached = new Set();
+  let captured = null;
+  let lastBeat = 0;
+  console.log('Memindai request e-Kinerja... login sampai halaman SKP terbuka, script menunggu di sini.');
+  while (Date.now() < deadline) {
+    if (Date.now() - lastBeat > 10000) {
+      lastBeat = Date.now();
+      const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+      console.log(`...masih memindai (sisa ${left} detik). Pastikan login e-Kinerja sampai halaman SKP terbuka.`);
+    }
+    let tabs = [];
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/list`);
-      const tabs = await res.json();
-      const tab = tabs.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-      if (tab) wsUrl = tab.webSocketDebuggerUrl;
+      tabs = await res.json();
     } catch { /* browser belum siap */ }
-    if (!wsUrl) await new Promise((r) => setTimeout(r, 1000));
+    if (captured) return captured;
+    for (const tab of tabs) {
+      if (!tab.webSocketDebuggerUrl || attached.has(tab.id)) continue;
+      if (!['page', 'service_worker', 'worker'].includes(tab.type)) continue;
+      attached.add(tab.id);
+      // Semua tab diawasi bersamaan, tidak saling menunggu.
+      watchTarget(tab, deadline)
+        .then((found) => { if (found && !captured) captured = found; })
+        .catch(() => {})
+        .finally(() => attached.delete(tab.id));
+    }
+    await new Promise((r) => setTimeout(r, 1500));
   }
-  if (!wsUrl) throw new Error('Browser tidak merespons DevTools Protocol dalam 5 menit.');
-  return await new Promise((resolve, reject) => {
-    const ws = new WebSocket(wsUrl);
-    const timer = setTimeout(() => { ws.close(); reject(new Error('Token tidak tertangkap dalam 5 menit. Pastikan login sampai halaman SKP terbuka.')); }, 5 * 60 * 1000);
+  throw new Error('Token tidak tertangkap dalam 10 menit. Token TIDAK diambil. Pastikan login sampai halaman SKP terbuka, lalu jalankan lagi.');
+}
+
+function watchTarget(tab, deadline) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(tab.webSocketDebuggerUrl);
+    const waitMs = Math.min(20000, Math.max(1000, deadline - Date.now()));
+    const timer = setTimeout(() => { try { ws.close(); } catch {} resolve(null); }, waitMs);
+    const done = (v) => { clearTimeout(timer); try { ws.close(); } catch {} resolve(v); };
     ws.onopen = () => {
       ws.send(JSON.stringify({ id: 1, method: 'Network.enable' }));
-      ws.send(JSON.stringify({ id: 2, method: 'Page.enable' }));
-      ws.send(JSON.stringify({ id: 3, method: 'Page.reload' }));
+      if (tab.type === 'page') {
+        ws.send(JSON.stringify({ id: 2, method: 'Page.enable' }));
+        // Muat ulang tab e-Kinerja supaya request ber-Authorization lewat lagi
+        // setelah Network.enable aktif, termasuk sesudah login SSO.
+        if (String(tab.url).includes('kinerja.bkn.go.id')) {
+          ws.send(JSON.stringify({ id: 3, method: 'Page.reload' }));
+        }
+      }
     };
     ws.onmessage = (ev) => {
       let msg;
       try { msg = JSON.parse(ev.data); } catch { return; }
-      if (msg.method !== 'Network.requestWillBeSent') return;
-      const req = msg.params?.request;
-      if (!req || !String(req.url).includes('kinerja.bkn.go.id')) return;
-      const auth = req.headers?.Authorization || req.headers?.authorization;
+      // Authorization kadang hanya muncul di ExtraInfo, bukan request utama.
+      const headers = msg.params?.request?.headers || msg.params?.headers;
+      const url = msg.params?.request?.url || '';
+      if (!headers) return;
+      if (url && !String(url).includes('kinerja.bkn.go.id')) return;
+      const auth = headers.Authorization || headers.authorization;
       if (auth && auth.startsWith('Bearer ')) {
-        clearTimeout(timer);
-        ws.close();
-        resolve({ token: auth.slice(7), source: 'header Authorization request ' + new URL(req.url).pathname });
+        done({ token: auth.slice(7), source: 'header Authorization request e-Kinerja' });
       }
     };
-    ws.onerror = () => { clearTimeout(timer); reject(new Error('Koneksi DevTools Protocol gagal.')); };
+    ws.onerror = () => done(null);
+    ws.onclose = () => { clearTimeout(timer); resolve(null); };
   });
 }
 
