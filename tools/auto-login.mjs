@@ -112,10 +112,15 @@ function driveTab(tab,creds,state){
         const rc=e=>{if(!e)return null;const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};};
         // Rekaman computer-use 19 Des 2026: lingkaran tengah ~47%x54%,
         // Login ~47%x22% viewport. Pakai itu bila elemen tidak ketemu.
-        return {center:rc(center)||{x:innerWidth*0.47,y:innerHeight*0.54},login:rc(login)||{x:innerWidth*0.47,y:innerHeight*0.22}};})()`;
+        const btn=t=>[...document.querySelectorAll('button')].find(e=>e.offsetParent&&(e.textContent||'').trim()===t);
+        return {center:rc(center)||{x:innerWidth*0.47,y:innerHeight*0.54},login:rc(login)||{x:innerWidth*0.47,y:innerHeight*0.22},tutup:rc(btn('Tutup')),masuk:rc(btn('Masuk'))};})()`;
       const rr=await send('Runtime.evaluate',{expression:rectExpr,returnByValue:true});
       const pts=rr?.result?.result?.value;
-      if(pts?.center&&pts?.login){
+      const realClick=async(pt,label)=>{if(!pt)return false;await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:pt.x,y:pt.y});await new Promise(r=>setTimeout(r,300));await send('Input.dispatchMouseEvent',{type:'mousePressed',x:pt.x,y:pt.y,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:pt.x,y:pt.y,button:'left',clickCount:1});console.log('Klik beneran:',label,Math.round(pt.x),Math.round(pt.y));return true;};
+      // Modal peringatan menutupi panel Masuk: tutup dulu, baru Masuk.
+      if(pts?.tutup)await realClick(pts.tutup,'Tutup');
+      else if(pts?.masuk)await realClick(pts.masuk,'Masuk');
+      else if(pts?.center&&pts?.login){
         const move=async(x,y)=>send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
         await move(pts.center.x,pts.center.y);
         await new Promise(r=>setTimeout(r,1500));
