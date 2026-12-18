@@ -1,8 +1,13 @@
 #!/bin/bash
 DIR="$(cd "$(dirname "$0")/../Resources" && pwd)"
-NODE="$(command -v node || echo /opt/homebrew/bin/node)"
-if [ ! -x "$NODE" ]; then NODE=/usr/local/bin/node; fi
-if [ ! -x "$NODE" ]; then
+NODE=""
+for c in "$(command -v node 2>/dev/null)" /opt/homebrew/bin/node /usr/local/bin/node \
+  "$HOME/.volta/bin/node" "$HOME/.fnm/aliases/default/bin/node" \
+  "$HOME"/.nvm/versions/node/*/bin/node \
+  "$HOME/Library/Application Support/fnm/node-versions"/*/installation/bin/node; do
+  if [ -n "$c" ] && [ -x "$c" ]; then NODE="$c"; break; fi
+done
+if [ -z "$NODE" ]; then
   osascript -e 'display alert "Node.js belum terpasang" message "Install Node.js 22 ke atas dari nodejs.org, lalu double-click lagi."'
   exit 1
 fi
