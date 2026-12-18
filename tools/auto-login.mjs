@@ -62,7 +62,7 @@ async function main(){
   const port=9333, profile=path.join(os.homedir(),'.ekinerja-browser-profile');
   console.log('Membuka browser:',bin);
   spawn(bin,[`--remote-debugging-port=${port}`,`--user-data-dir=${profile}`,'--no-first-run','https://kinerja.bkn.go.id/skp'],{detached:true,stdio:'ignore'}).unref();
-  const deadline=Date.now()+5*60*1000;
+  const deadline=Date.now()+5*60*1000;let beat=0;console.log('Menunggu login dan token... browser harus terbuka, form terisi sendiri.');
   let captured=null, filledLogin=false, filledOtp=false;
   while(Date.now()<deadline&&!captured){
     let tabs=[];try{tabs=await(await fetch(`http://127.0.0.1:${port}/json/list`)).json();}catch{}
@@ -70,7 +70,7 @@ async function main(){
       captured=await driveTab(tab,creds,{filledLogin,filledOtp}).catch(()=>null);
       if(captured)break;
     }
-    if(!captured)await sleep(2000);
+    if(!captured){if(Date.now()-beat>10000){beat=Date.now();console.log('...masih menunggu, sisa',Math.max(0,Math.round((deadline-Date.now())/1000)),'detik. Kalau form login tidak terisi sendiri, isi manual di browser itu, script tetap menangkap tokennya.');}await sleep(2000);}
   }
   if(!captured)throw new Error('Token tidak tertangkap. Login mungkin butuh captcha/langkah manual. Token TIDAK diambil.');
   const cfgPath=path.join(os.homedir(),'.ekinerja_config.json');
@@ -99,7 +99,7 @@ function driveTab(tab,creds,state){
         .replace('__NIP__',creds.nip).replace('__PW__',creds.password).replace('__OTP__',totp(creds.otp_secret));
       const r=await send('Runtime.evaluate',{expression:expr,returnByValue:true});
       const acted=r?.result?.result?.value;
-      if(acted==='login')state.filledLogin=true;
+      if(acted)console.log('Form terisi:',acted);if(acted==='login')state.filledLogin=true;
       if(acted==='otp')state.filledOtp=true;
     };
     ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data);}catch{return;}
