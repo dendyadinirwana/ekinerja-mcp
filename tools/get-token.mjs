@@ -20,6 +20,59 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
 const args = new Set(process.argv.slice(2));
+
+// --- UI ASCII ---
+const TTY = process.stdout.isTTY;
+const FRAMES = ['[    ]', '[=   ]', '[==  ]', '[=== ]', '[====]', '[ ===]', '[  ==]', '[   =]'];
+const SPIN = ['|', '/', '-', '\\'];
+let spinTimer = null;
+let spinStep = 0;
+function banner() {
+  if (!TTY) return;
+  console.log(String.raw`
+  +--------------------------------------------------+
+  |   ___      _  __ _                              |
+  |  | __|    | |/ /(_) _ _   ___  _ _  ___  __ _    |
+  |  | _|  _  | ' < | || ' \ / -_)| '_|/ _ \/ _\` |   |
+  |  |___|(_) |_|\_\|_||_||_|\___||_|  \___/\__,_|   |
+  |        AMBIL TOKEN  ::  double-click edition     |
+  +--------------------------------------------------+`);
+}
+function spinStart(label) {
+  if (!TTY) { console.log(label); return; }
+  spinStop();
+  spinTimer = setInterval(() => {
+    spinStep++;
+    const bar = FRAMES[spinStep % FRAMES.length];
+    const sp = SPIN[spinStep % SPIN.length];
+    process.stdout.write(`\r  ${sp} ${bar} ${label}   `);
+  }, 120);
+}
+function spinStop() {
+  if (spinTimer) { clearInterval(spinTimer); spinTimer = null; }
+  if (TTY) process.stdout.write('\r' + ' '.repeat(78) + '\r');
+}
+function artOk() {
+  spinStop();
+  console.log(String.raw`
+        .-"""""-.
+       /  _   _  \
+      |  (o) (o)  |   TOKEN KETANGKAP
+      |     _     |   clipboard siap ditempel
+       \  \___/  /
+        '-.....-'`);
+}
+function artFail() {
+  spinStop();
+  console.log(String.raw`
+        .-"""""-.
+       /  x   x  \
+      |     _     |   GAGAL
+      |    / \    |   token tidak diambil
+       \  '---'  /
+        '-.....-'`);
+}
+
 const PRINT = args.has('--print');
 const SAVE = args.has('--save');
 const NO_BROWSER = args.has('--no-browser');
@@ -175,12 +228,12 @@ async function captureViaBrowser() {
   let cdpSeen = false;
   const startedAt = Date.now();
   let lastBeat = 0;
-  console.log('Memindai request e-Kinerja... login sampai halaman SKP terbuka, script menunggu di sini.');
+  spinStart('memindai request e-Kinerja, login sampai SKP terbuka...');
   while (Date.now() < deadline) {
     if (Date.now() - lastBeat > 10000) {
       lastBeat = Date.now();
       const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
-      console.log(`...masih memindai (sisa ${left} detik). Pastikan login e-Kinerja sampai halaman SKP terbuka.`);
+      if (!TTY) console.log(`...masih memindai (sisa ${left} detik).`);
     }
     let tabs = [];
     try {
@@ -191,7 +244,7 @@ async function captureViaBrowser() {
     if (!cdpSeen && Date.now() - startedAt > 20000) {
       throw new Error('Browser terbuka tapi tidak membuka jalur DevTools Protocol (port ' + port + ' diam). Browser ini kemungkinan bukan Chromium, misalnya Ardia/Dia WebKit. Token TIDAK diambil. Jalankan lagi dan pilih Chrome atau Edge.');
     }
-    if (captured) return captured;
+    if (captured) { spinStop(); return captured; }
     for (const tab of tabs) {
       if (!tab.webSocketDebuggerUrl || attached.has(tab.id)) continue;
       if (!['page', 'service_worker', 'worker'].includes(tab.type)) continue;
@@ -260,14 +313,16 @@ function saveConfig(token) {
   return file;
 }
 
+banner();
 const found = scanProfiles() || (NO_BROWSER ? null : await captureViaBrowser().catch((e) => {
-  console.error('Gagal:', e.message);
+  artFail(); console.error('Gagal:', e.message);
   process.exit(1);
 }));
 if (!found) {
   console.error('Token tidak ditemukan di profil browser. Login e-Kinerja dulu di browser, tutup browser sepenuhnya, lalu jalankan lagi. Atau hilangkan --no-browser supaya script membuka browser dan menangkap token saat login.');
   process.exit(1);
 }
+artOk();
 const p = jwtPayload(found.token);
 const mins = p?.exp ? Math.max(0, Math.round((p.exp - Date.now() / 1000) / 60)) : null;
 console.log(`Token ketemu dari: ${found.source}`);
