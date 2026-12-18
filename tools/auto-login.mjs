@@ -87,10 +87,10 @@ function driveTab(tab,creds,state){
     ws.onopen=async()=>{
       await send('Network.enable');await send('Runtime.enable');
       // Isi form generik: field teks pertama = NIP, password, lalu OTP.
-      const expr=`(()=>{const set=(el,v)=>{if(!el)return false;el.focus();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return true;};
+      const expr=`(()=>{const set=(el,v)=>{if(!el)return false;el.focus();const proto=el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return true;};
         const pw=document.querySelector('input[type=password]');
         const texts=[...document.querySelectorAll('input[type=text],input:not([type]),input[type=tel],input[type=number]')].filter(e=>e.offsetParent);
-        const otp=texts.find(e=>/otp|kode|token|mfa/i.test((e.name||'')+(e.id||'')+(e.placeholder||'')));
+        const otp=texts.find(e=>/otp|kode|token|mfa|one-time/i.test((e.name||'')+(e.id||'')+(e.placeholder||'')+(e.getAttribute('aria-label')||'')+(e.labels?.[0]?.textContent||'')))||(texts.length===1&&/one-time code/i.test(document.body.innerText)?texts[0]:null);
         let acted='';
         const clickText=(re)=>{const el=[...document.querySelectorAll('button,a,[role=button],div,span')].filter(e=>e.offsetParent&&re.test((e.textContent||'').trim())).sort((a,b)=>a.textContent.length-b.textContent.length)[0];if(el){el.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));el.dispatchEvent(new MouseEvent('mouseenter',{bubbles:true}));el.click();return true;}return false;};
         // ASN Digital: hover lingkaran tengah dulu, baru lingkaran Login
@@ -100,7 +100,7 @@ function driveTab(tab,creds,state){
         else if(!pw&&clickText(/^masuk$/i))acted='klik-masuk';
         else if(!pw){hoverCenter();if(clickText(/^login$/i))acted='hover+klik-login';}
         else if(pw&&texts.length&&!${state.filledLogin}){set(texts[0],${JSON.stringify('__NIP__')});set(pw,${JSON.stringify('__PW__')});acted='login';}
-        else if(otp&&!pw&&!${state.filledOtp}){set(otp,${JSON.stringify('__OTP__')});acted='otp';}
+        else if(otp&&!pw){set(otp,${JSON.stringify('__OTP__')});acted='otp';}
         if(acted){const btn=document.querySelector('button[type=submit],input[type=submit],button');const sb=[...document.querySelectorAll('button,input[type=submit]')].find(e=>/sign in|masuk|login/i.test(e.textContent||e.value||''))||btn;if(sb)setTimeout(()=>sb.click(),400);}
         return acted;})()`
         .replace('__NIP__',creds.nip).replace('__PW__',creds.password).replace('__OTP__',totp(creds.otp_secret));
