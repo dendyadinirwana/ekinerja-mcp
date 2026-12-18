@@ -104,6 +104,28 @@ function driveTab(tab,creds,state){
         if(acted){const btn=document.querySelector('button[type=submit],input[type=submit],button');if(btn)setTimeout(()=>btn.click(),400);}
         return acted;})()`
         .replace('__NIP__',creds.nip).replace('__PW__',creds.password).replace('__OTP__',totp(creds.otp_secret));
+      // Hover beneran pakai gerakan mouse CDP: ke lingkaran tengah dulu,
+      // tahan sebentar, lalu naik ke lingkaran Login di atasnya.
+      const rectExpr=`(()=>{const els=[...document.querySelectorAll('div,span,a,button')].filter(e=>e.offsetParent);
+        const login=els.filter(e=>(e.textContent||'').trim()==='Login').sort((a,b)=>a.textContent.length-b.textContent.length)[0];
+        const center=els.find(e=>/bkn/i.test(e.alt||''))||document.elementFromPoint(innerWidth/2,innerHeight/2);
+        const rc=e=>{if(!e)return null;const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};};
+        return {center:rc(center),login:rc(login)};})()`;
+      const rr=await send('Runtime.evaluate',{expression:rectExpr,returnByValue:true});
+      const pts=rr?.result?.result?.value;
+      if(pts?.center&&pts?.login){
+        const move=async(x,y)=>send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+        await move(pts.center.x,pts.center.y);
+        await new Promise(r=>setTimeout(r,900));
+        for(let i=1;i<=10;i++){
+          await move(pts.center.x+(pts.login.x-pts.center.x)*i/10,pts.center.y+(pts.login.y-pts.center.y)*i/10);
+          await new Promise(r=>setTimeout(r,60));
+        }
+        await new Promise(r=>setTimeout(r,500));
+        await send('Input.dispatchMouseEvent',{type:'mousePressed',x:pts.login.x,y:pts.login.y,button:'left',clickCount:1});
+        await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:pts.login.x,y:pts.login.y,button:'left',clickCount:1});
+        console.log('Hover tengah lalu klik Login di',Math.round(pts.login.x),Math.round(pts.login.y));
+      }
       const r=await send('Runtime.evaluate',{expression:expr,returnByValue:true});
       const acted=r?.result?.result?.value;
       if(acted)console.log('Form terisi:',acted);if(acted==='login')state.filledLogin=true;
