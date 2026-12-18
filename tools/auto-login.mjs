@@ -92,9 +92,13 @@ function driveTab(tab,creds,state){
         const texts=[...document.querySelectorAll('input[type=text],input:not([type]),input[type=tel],input[type=number]')].filter(e=>e.offsetParent);
         const otp=texts.find(e=>/otp|kode|token|mfa/i.test((e.name||'')+(e.id||'')+(e.placeholder||'')));
         let acted='';
-        const clickText=(re)=>{const el=[...document.querySelectorAll('button,a,[role=button]')].find(e=>re.test((e.textContent||'').trim())&&e.offsetParent);if(el){el.click();return true;}return false;};
+        const clickText=(re)=>{const el=[...document.querySelectorAll('button,a,[role=button],div,span')].filter(e=>e.offsetParent&&re.test((e.textContent||'').trim())).sort((a,b)=>a.textContent.length-b.textContent.length)[0];if(el){el.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));el.dispatchEvent(new MouseEvent('mouseenter',{bubbles:true}));el.click();return true;}return false;};
+        // ASN Digital: hover lingkaran tengah dulu, baru lingkaran Login
+        // bisa diklik, lalu tombol Masuk membuka form login.
+        const hoverCenter=()=>{const imgs=[...document.querySelectorAll('img,div')].filter(e=>e.offsetParent);const c=imgs.find(e=>/bkn/i.test(e.alt||''))||imgs[Math.floor(imgs.length/2)];if(c){c.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));c.dispatchEvent(new MouseEvent('mouseenter',{bubbles:true}));c.dispatchEvent(new MouseEvent('mousemove',{bubbles:true}));}};
         if(!pw&&clickText(/^tutup$/i))acted='tutup-modal';
-        else if(!pw&&clickText(/^login$/i))acted='klik-login';
+        else if(!pw&&clickText(/^masuk$/i))acted='klik-masuk';
+        else if(!pw){hoverCenter();if(clickText(/^login$/i))acted='hover+klik-login';}
         else if(pw&&texts.length&&!${state.filledLogin}){set(texts[0],${JSON.stringify('__NIP__')});set(pw,${JSON.stringify('__PW__')});acted='login';}
         else if(otp&&!pw&&!${state.filledOtp}){set(otp,${JSON.stringify('__OTP__')});acted='otp';}
         if(acted){const btn=document.querySelector('button[type=submit],input[type=submit],button');if(btn)setTimeout(()=>btn.click(),400);}
