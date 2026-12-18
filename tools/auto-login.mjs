@@ -101,7 +101,7 @@ function driveTab(tab,creds,state){
         else if(!pw){hoverCenter();if(clickText(/^login$/i))acted='hover+klik-login';}
         else if(pw&&texts.length&&!${state.filledLogin}){set(texts[0],${JSON.stringify('__NIP__')});set(pw,${JSON.stringify('__PW__')});acted='login';}
         else if(otp&&!pw&&!${state.filledOtp}){set(otp,${JSON.stringify('__OTP__')});acted='otp';}
-        if(acted){const btn=document.querySelector('button[type=submit],input[type=submit],button');if(btn)setTimeout(()=>btn.click(),400);}
+        if(acted){const btn=document.querySelector('button[type=submit],input[type=submit],button');const sb=[...document.querySelectorAll('button,input[type=submit]')].find(e=>/sign in|masuk|login/i.test(e.textContent||e.value||''))||btn;if(sb)setTimeout(()=>sb.click(),400);}
         return acted;})()`
         .replace('__NIP__',creds.nip).replace('__PW__',creds.password).replace('__OTP__',totp(creds.otp_secret));
       // Hover beneran pakai gerakan mouse CDP: ke lingkaran tengah dulu,
@@ -110,13 +110,15 @@ function driveTab(tab,creds,state){
         const login=els.filter(e=>(e.textContent||'').trim()==='Login').sort((a,b)=>a.textContent.length-b.textContent.length)[0];
         const center=els.find(e=>/bkn/i.test(e.alt||''))||document.elementFromPoint(innerWidth/2,innerHeight/2);
         const rc=e=>{if(!e)return null;const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};};
-        return {center:rc(center),login:rc(login)};})()`;
+        // Rekaman computer-use 19 Des 2026: lingkaran tengah ~47%x54%,
+        // Login ~47%x22% viewport. Pakai itu bila elemen tidak ketemu.
+        return {center:rc(center)||{x:innerWidth*0.47,y:innerHeight*0.54},login:rc(login)||{x:innerWidth*0.47,y:innerHeight*0.22}};})()`;
       const rr=await send('Runtime.evaluate',{expression:rectExpr,returnByValue:true});
       const pts=rr?.result?.result?.value;
       if(pts?.center&&pts?.login){
         const move=async(x,y)=>send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
         await move(pts.center.x,pts.center.y);
-        await new Promise(r=>setTimeout(r,900));
+        await new Promise(r=>setTimeout(r,1500));
         for(let i=1;i<=10;i++){
           await move(pts.center.x+(pts.login.x-pts.center.x)*i/10,pts.center.y+(pts.login.y-pts.center.y)*i/10);
           await new Promise(r=>setTimeout(r,60));
