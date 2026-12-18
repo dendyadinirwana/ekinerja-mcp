@@ -203,7 +203,15 @@ async function askBrowser() {
 }
 
 async function captureViaBrowser() {
-  const bin = browserBinary() || await askBrowser();
+  let bin = browserBinary();
+  if (bin && /ardia|dia\.app/i.test(bin)) {
+    // Ardia/Dia WebKit tidak bisa jalur tangkap otomatis. Jangan dipakai
+    // diam-diam lalu gagal; tanya browser Chromium ke user.
+    console.log('Browser terdeteksi:', bin);
+    console.log('Ardia/Dia berbasis WebKit, tidak bisa tangkap otomatis. Butuh Chrome, Edge, Brave, atau Arc.');
+    bin = await askBrowser();
+  }
+  if (!bin) bin = await askBrowser();
   if (!bin) throw new Error('Browser tidak dipilih atau path tidak ada. Token TIDAK diambil. Install Chrome/Edge, atau jalankan lagi dan isi path browser yang benar.');
   if (typeof WebSocket === 'undefined') {
     throw new Error('Node versi ini belum punya WebSocket bawaan. Pakai Node 22 ke atas, atau tools/token-helper.html.');
@@ -218,9 +226,6 @@ async function captureViaBrowser() {
   ], { detached: true, stdio: 'ignore' });
   child.unref();
   console.log('Membuka browser:', bin);
-  if (/ardia|dia\.app/i.test(bin)) {
-    console.log('Catatan: Ardia/Dia berbasis WebKit, jalur tangkap otomatis butuh browser Chromium (Chrome/Edge/Brave/Arc). Kalau scanning tidak bergerak, jalankan lagi dan pilih Chrome atau Edge.');
-  }
   console.log('Login e-Kinerja seperti biasa sampai masuk halaman SKP...');
   const deadline = Date.now() + 10 * 60 * 1000;
   const attached = new Set();
