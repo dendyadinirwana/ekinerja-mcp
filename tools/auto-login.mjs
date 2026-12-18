@@ -92,7 +92,10 @@ function driveTab(tab,creds,state){
         const texts=[...document.querySelectorAll('input[type=text],input:not([type]),input[type=tel],input[type=number]')].filter(e=>e.offsetParent);
         const otp=texts.find(e=>/otp|kode|token|mfa/i.test((e.name||'')+(e.id||'')+(e.placeholder||'')));
         let acted='';
-        if(pw&&texts.length&&!${state.filledLogin}){set(texts[0],${JSON.stringify('__NIP__')});set(pw,${JSON.stringify('__PW__')});acted='login';}
+        const clickText=(re)=>{const el=[...document.querySelectorAll('button,a,[role=button]')].find(e=>re.test((e.textContent||'').trim())&&e.offsetParent);if(el){el.click();return true;}return false;};
+        if(!pw&&clickText(/^tutup$/i))acted='tutup-modal';
+        else if(!pw&&clickText(/^login$/i))acted='klik-login';
+        else if(pw&&texts.length&&!${state.filledLogin}){set(texts[0],${JSON.stringify('__NIP__')});set(pw,${JSON.stringify('__PW__')});acted='login';}
         else if(otp&&!pw&&!${state.filledOtp}){set(otp,${JSON.stringify('__OTP__')});acted='otp';}
         if(acted){const btn=document.querySelector('button[type=submit],input[type=submit],button');if(btn)setTimeout(()=>btn.click(),400);}
         return acted;})()`
