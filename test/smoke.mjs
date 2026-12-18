@@ -11,11 +11,15 @@ const serverPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..',
 const EXPECTED_TOOLS = [
   'ekinerja_status',
   'ekinerja_set_token',
+  'ekinerja_form_context',
   'ekinerja_list_skp',
   'ekinerja_list_rhk',
   'ekinerja_list_renaksi',
   'ekinerja_get_daily_activities',
   'ekinerja_add_daily_activity',
+  'ekinerja_add_daily_activities',
+  'ekinerja_draft_from_evidence',
+  'ekinerja_set_evidence_dir',
   'ekinerja_delete_daily_activity'
 ];
 

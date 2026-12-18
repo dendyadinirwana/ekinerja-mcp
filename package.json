@@ -1,6 +1,6 @@
 {
   "name": "ekinerja-bkn-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Model Context Protocol (MCP) server for e-Kinerja BKN (kinerja.bkn.go.id) - SKP, RHK, Renaksi, and daily activity reporting over stdio.",
   "main": "index.js",
@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node index.js",
-    "test": "node test/smoke.mjs"
+    "test": "node test/smoke.mjs && node test/simulation.mjs && node test/evidence.mjs",
+    "simulate": "node test/simulation.mjs"
   },
   "engines": {
     "node": ">=18"
