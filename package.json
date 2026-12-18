@@ -23,7 +23,7 @@
     "asn",
     "json-rpc"
   ],
-  "license": "UNLICENSED",
+  "license": "MIT",
   "dependencies": {},
   "devDependencies": {},
   "files": [
@@ -31,7 +31,8 @@
     "README.md",
     "tools/token-helper.html",
     "examples/",
-    ".mcp.json.example"
+    ".mcp.json.example",
+    "LICENSE"
   ],
   "repository": {
     "type": "git",
