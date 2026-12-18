@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helper Token e-Kinerja</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 40px auto; max-width: 720px; padding: 0 20px; color: #1a1a1a; }
+  h1 { font-size: 22px; }
+  p, li { line-height: 1.55; font-size: 15px; }
+  textarea { width: 100%; height: 160px; font-family: ui-monospace, monospace; font-size: 12px; padding: 10px; box-sizing: border-box; }
+  button { font-size: 16px; padding: 10px 22px; margin-top: 12px; cursor: pointer; }
+  #status { margin-top: 14px; font-weight: 600; }
+  .note { background: #f2f6ff; border: 1px solid #c9d8f5; padding: 12px 16px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Helper Token e-Kinerja</h1>
+<ol>
+  <li>Di Ardia, buka DevTools tab <b>Network</b>, aktifkan <b>Keep log</b>, lalu logout dan login ulang e-Kinerja sampai masuk SKP.</li>
+  <li>Klik kanan request <b>profil_awal</b> yang statusnya 200, pilih <b>Copy</b>, lalu <b>Copy as cURL</b>.</li>
+  <li>Tempel hasilnya ke kotak di bawah ini, lalu klik tombolnya. Token Bearer-nya otomatis tersalin.</li>
+  <li>Tempel token itu ke kartu aman yang dikirim Muse di chat. Jangan tempel ke chat biasa.</li>
+</ol>
+<textarea id="input" placeholder="Tempel hasil Copy as cURL di sini"></textarea>
+<br>
+<button id="btn">Ambil dan salin token</button>
+<div id="status"></div>
+<p class="note">Halaman ini berjalan lokal di browser lo. Tidak ada data yang dikirim ke mana pun. Token hanya disalin ke clipboard lo.</p>
+<script>
+document.getElementById('btn').addEventListener('click', async () => {
+  const text = document.getElementById('input').value;
+  const status = document.getElementById('status');
+  const m = text.match(/Bearer\s+([A-Za-z0-9._\-~+/=]+)/);
+  if (!m) {
+    status.textContent = 'Token tidak ketemu. Pastikan yang ditempel hasil Copy as cURL dari request profil_awal status 200.';
+    status.style.color = '#b00020';
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(m[1]);
+    status.textContent = 'Token tersalin. Sekarang tempel ke kartu aman Muse.';
+    status.style.color = '#0a7a2f';
+  } catch (e) {
+    status.textContent = 'Clipboard ditolak browser. Token ada di kotak bawah, salin manual.';
+    status.style.color = '#b00020';
+    const out = document.createElement('textarea');
+    out.value = m[1];
+    out.style.marginTop = '10px';
+    document.body.appendChild(out);
+    out.select();
+  }
+  document.getElementById('input').value = '';
+});
+</script>
+</body>
+</html>
