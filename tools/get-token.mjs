@@ -101,12 +101,25 @@ function browserBinary() {
     ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
        '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
        '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
-       '/Applications/Arc.app/Contents/MacOS/Arc']
+       '/Applications/Arc.app/Contents/MacOS/Arc',
+       '/Applications/Dia.app/Contents/MacOS/Dia',
+       '/Applications/Ardia.app/Contents/MacOS/Ardia',
+       '/Applications/Chromium.app/Contents/MacOS/Chromium',
+       '/Applications/Vivaldi.app/Contents/MacOS/Vivaldi',
+       '/Applications/Opera.app/Contents/MacOS/Opera',
+       path.join(os.homedir(), 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
+       path.join(os.homedir(), 'Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'),
+       path.join(os.homedir(), 'Applications/Arc.app/Contents/MacOS/Arc'),
+       path.join(os.homedir(), 'Applications/Dia.app/Contents/MacOS/Dia'),
+       path.join(os.homedir(), 'Applications/Ardia.app/Contents/MacOS/Ardia')]
     : process.platform === 'win32'
       ? [path.join(process.env['PROGRAMFILES'] || 'C:\\Program Files', 'Google/Chrome/Application/chrome.exe'),
          path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'Microsoft/Edge/Application/msedge.exe'),
          path.join(process.env.LOCALAPPDATA || '', 'Google/Chrome/Application/chrome.exe')]
       : ['google-chrome', 'chromium', 'microsoft-edge', 'brave-browser'];
+  if (process.env.EKINERJA_BROWSER && fs.existsSync(process.env.EKINERJA_BROWSER)) {
+    return process.env.EKINERJA_BROWSER;
+  }
   for (const c of candidates) {
     if (c.includes('/') || c.includes('\\')) { if (fs.existsSync(c)) return c; }
     else if (spawnSync('which', [c]).status === 0) return c;
@@ -114,9 +127,31 @@ function browserBinary() {
   return null;
 }
 
+async function askBrowser() {
+  const { createInterface } = await import('node:readline/promises');
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  console.log('Browser Chromium tidak terdeteksi otomatis.');
+  console.log('Ketik path aplikasi browser kamu, contoh macOS:');
+  console.log('  /Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+  console.log('Contoh Windows:');
+  console.log('  C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
+  const answer = (await rl.question('Path browser (kosongkan untuk batal): ')).trim();
+  rl.close();
+  if (!answer) return null;
+  // macOS: user may paste the .app folder; resolve its executable.
+  if (answer.endsWith('.app')) {
+    const macosDir = path.join(answer, 'Contents/MacOS');
+    try {
+      const exe = fs.readdirSync(macosDir)[0];
+      if (exe) return path.join(macosDir, exe);
+    } catch { /* fall through */ }
+  }
+  return fs.existsSync(answer) ? answer : null;
+}
+
 async function captureViaBrowser() {
-  const bin = browserBinary();
-  if (!bin) throw new Error('Chrome/Edge/Brave/Arc tidak ditemukan. Install salah satu, atau pakai tools/token-helper.html.');
+  const bin = browserBinary() || await askBrowser();
+  if (!bin) throw new Error('Browser tidak dipilih atau path tidak ada. Token TIDAK diambil. Install Chrome/Edge, atau jalankan lagi dan isi path browser yang benar.');
   if (typeof WebSocket === 'undefined') {
     throw new Error('Node versi ini belum punya WebSocket bawaan. Pakai Node 22 ke atas, atau tools/token-helper.html.');
   }
@@ -129,7 +164,8 @@ async function captureViaBrowser() {
     'https://kinerja.bkn.go.id/skp'
   ], { detached: true, stdio: 'ignore' });
   child.unref();
-  console.log('Browser dibuka. Login e-Kinerja seperti biasa sampai masuk halaman SKP...');
+  console.log('Membuka browser:', bin);
+  console.log('Login e-Kinerja seperti biasa sampai masuk halaman SKP...');
   const deadline = Date.now() + 5 * 60 * 1000;
   let wsUrl = null;
   while (Date.now() < deadline && !wsUrl) {

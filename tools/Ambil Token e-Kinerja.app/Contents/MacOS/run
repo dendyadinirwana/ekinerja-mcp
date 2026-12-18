@@ -18,6 +18,6 @@ fi
 osascript <<OSA
 tell application "Terminal"
   activate
-  do script "\"$NODE\" \"$DIR/get-token.mjs\"; echo; echo 'Selesai. Token ada di clipboard kalau berhasil.'"
+  do script "\"$NODE\" \"$DIR/get-token.mjs\"; if [ \$? -eq 0 ]; then echo; echo 'BERHASIL. Token sudah di clipboard.'; else echo; echo 'GAGAL. Token TIDAK diambil, clipboard tidak berubah.'; fi"
 end tell
 OSA

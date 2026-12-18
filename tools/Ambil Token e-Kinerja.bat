@@ -8,6 +8,11 @@ if errorlevel 1 (
   exit /b 1
 )
 node get-token.mjs
-echo.
-echo Selesai. Token ada di clipboard kalau berhasil.
+if errorlevel 1 (
+  echo.
+  echo GAGAL. Token TIDAK diambil, clipboard tidak berubah.
+) else (
+  echo.
+  echo BERHASIL. Token sudah di clipboard.
+)
 pause
