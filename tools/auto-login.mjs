@@ -88,9 +88,9 @@ function driveTab(tab,creds,state){
       await send('Network.enable');await send('Runtime.enable');
       // Isi form generik: field teks pertama = NIP, password, lalu OTP.
       const expr=`(()=>{const set=(el,v)=>{if(!el)return false;el.focus();const proto=el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return true;};
-        const pw=document.querySelector('input[type=password]');
-        const texts=[...document.querySelectorAll('input[type=text],input:not([type]),input[type=tel],input[type=number]')].filter(e=>e.offsetParent);
-        const otp=texts.find(e=>/otp|kode|token|mfa|one-time/i.test((e.name||'')+(e.id||'')+(e.placeholder||'')+(e.getAttribute('aria-label')||'')+(e.labels?.[0]?.textContent||'')))||(texts.length===1&&/one-time code/i.test(document.body.innerText)?texts[0]:null);
+        const pw=document.querySelector('#password')||document.querySelector('input[type=password]');
+        const texts=[...document.querySelectorAll('#username,input[type=text],input:not([type]),input[type=tel],input[type=number]')].filter(e=>e.offsetParent);
+        const otp=document.querySelector('input[name="otp"], #otp')||texts.find(e=>/otp|kode|token|mfa|one-time/i.test((e.name||'')+(e.id||'')+(e.placeholder||'')+(e.getAttribute('aria-label')||'')+(e.labels?.[0]?.textContent||'')))||(texts.length===1&&/one-time code/i.test(document.body.innerText)?texts[0]:null);
         let acted='';
         const clickText=(re)=>{const el=[...document.querySelectorAll('button,a,[role=button],div,span')].filter(e=>e.offsetParent&&re.test((e.textContent||'').trim())).sort((a,b)=>a.textContent.length-b.textContent.length)[0];if(el){el.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));el.dispatchEvent(new MouseEvent('mouseenter',{bubbles:true}));el.click();return true;}return false;};
         // ASN Digital: hover lingkaran tengah dulu, baru lingkaran Login
@@ -101,7 +101,7 @@ function driveTab(tab,creds,state){
         else if(!pw){hoverCenter();if(clickText(/^login$/i))acted='hover+klik-login';}
         else if(pw&&texts.length&&!${state.filledLogin}){set(texts[0],${JSON.stringify('__NIP__')});set(pw,${JSON.stringify('__PW__')});acted='login';}
         else if(otp&&!pw){set(otp,${JSON.stringify('__OTP__')});acted='otp';}
-        if(acted){const btn=document.querySelector('button[type=submit],input[type=submit],button');const sb=[...document.querySelectorAll('button,input[type=submit]')].find(e=>/sign in|masuk|login/i.test(e.textContent||e.value||''))||btn;if(sb)setTimeout(()=>sb.click(),400);}
+        if(acted){const btn=document.querySelector('button[type=submit],input[type=submit],button');const sb=document.querySelector('#kc-login')||[...document.querySelectorAll('button,input[type=submit]')].find(e=>/sign in|masuk|login/i.test(e.textContent||e.value||''))||btn;if(sb)setTimeout(()=>sb.click(),400);}
         return acted;})()`
         .replace('__NIP__',creds.nip).replace('__PW__',creds.password).replace('__OTP__',totp(creds.otp_secret));
       // Hover beneran pakai gerakan mouse CDP: ke lingkaran tengah dulu,
@@ -112,7 +112,7 @@ function driveTab(tab,creds,state){
         const rc=e=>{if(!e)return null;const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};};
         // Rekaman computer-use 19 Des 2026: lingkaran tengah ~47%x54%,
         // Login ~47%x22% viewport. Pakai itu bila elemen tidak ketemu.
-        const btn=t=>[...document.querySelectorAll('button')].find(e=>e.offsetParent&&(e.textContent||'').trim()===t);
+        const btn=t=>t==='Masuk'?(document.querySelector('#btn-login')||[...document.querySelectorAll('button')].find(e=>e.offsetParent&&(e.textContent||'').trim()===t)):[...document.querySelectorAll('button')].find(e=>e.offsetParent&&(e.textContent||'').trim()===t);
         return {center:rc(center)||{x:innerWidth*0.47,y:innerHeight*0.54},login:rc(login)||{x:innerWidth*0.47,y:innerHeight*0.22},tutup:rc(btn('Tutup')),masuk:rc(btn('Masuk'))};})()`;
       const rr=await send('Runtime.evaluate',{expression:rectExpr,returnByValue:true});
       const pts=rr?.result?.result?.value;
