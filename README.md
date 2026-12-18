@@ -98,6 +98,22 @@ Three paths, in order of priority:
 
    The token is short-lived, roughly 20-30 minutes, so file several dates in one session instead of one date per sign-in.
 
+**Easiest: the token script (macOS and Windows).** From a checkout:
+
+```bash
+node tools/get-token.mjs          # or: npm run token
+```
+
+On macOS you can double-click `tools/get-token.command`, on Windows
+`tools/get-token.bat`. The script first scans your Chromium browser
+profiles (Dia, Ardia, Arc, Chrome, Brave, Edge) for a still-valid
+`si-kinerja` token. If none is found, it opens Chrome or Edge with a
+dedicated profile, waits for you to sign in to e-Kinerja, and captures
+the `Authorization` header automatically, no DevTools needed. The
+token lands on your clipboard; `--save` also writes it to
+`~/.ekinerja_config.json`, `--print` shows it, `--no-browser` only
+scans profiles. The browser-capture path needs Node 22+.
+
 Verify with `ekinerja_status`. A `200` returns your short profile; anything else means the session is missing or expired.
 
 `~/.ekinerja_config.json` is plain text. Keep it readable by you only:

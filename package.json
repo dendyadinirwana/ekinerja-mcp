@@ -4,12 +4,14 @@
   "description": "Model Context Protocol (MCP) server for e-Kinerja BKN (kinerja.bkn.go.id) - SKP, RHK, Renaksi, and daily activity reporting over stdio.",
   "main": "index.js",
   "bin": {
-    "ekinerja-bkn-mcp": "index.js"
+    "ekinerja-bkn-mcp": "index.js",
+    "ekinerja-get-token": "tools/get-token.mjs"
   },
   "scripts": {
     "start": "node index.js",
     "test": "node test/smoke.mjs && node test/simulation.mjs && node test/evidence.mjs",
-    "simulate": "node test/simulation.mjs"
+    "simulate": "node test/simulation.mjs",
+    "token": "node tools/get-token.mjs"
   },
   "engines": {
     "node": ">=18"
@@ -32,7 +34,10 @@
     "tools/token-helper.html",
     "examples/",
     ".mcp.json.example",
-    "LICENSE"
+    "LICENSE",
+    "tools/get-token.mjs",
+    "tools/get-token.command",
+    "tools/get-token.bat"
   ],
   "repository": {
     "type": "git",
