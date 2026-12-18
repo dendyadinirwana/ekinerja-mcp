@@ -64,7 +64,14 @@ Three paths, in order of priority:
 
 1. **Automatic token extraction (macOS).** With an active session on `kinerja.bkn.go.id` in Dia, Ardia, Arc, Chrome, Brave or Edge, the server reads the `si-kinerja` Keycloak Bearer token from that browser's Local Storage (LevelDB) whenever the stored token is missing or expired. Another Chromium profile can be set with `browser_profile` in the config or `EKINERJA_BROWSER_PROFILE`. Chromium writes Local Storage to disk with a delay: if a fresh login is not picked up, quit the browser once (Cmd+Q).
 2. **Dia cookies (macOS).** With an active Dia session, the server copies the Cookies SQLite DB to a temp file, unlocks the `Dia Safe Storage` Keychain item, decrypts the AES-128-CBC values, and reuses the session cookies.
-3. **Manual Bearer token (all platforms).** Sign in at `kinerja.bkn.go.id`, copy `localStorage.token` from DevTools, then call `ekinerja_set_token`. The value is saved to `~/.ekinerja_config.json`.
+3. **Manual Bearer token (all platforms, verified 18 Dec 2026).** The web app no longer stores the token in `localStorage`, `sessionStorage`, IndexedDB, or a JavaScript-readable cookie, and the web session cookie alone is not enough: API calls with only cookies return `401`. The token only travels in the `Authorization` header of the app's own requests after sign-in, so take it from DevTools Network:
+   1. Open DevTools, tab **Network**, enable **Keep log**.
+   2. Sign out, then sign in again at `kinerja.bkn.go.id` until the SKP page loads.
+   3. Right-click the `profil_awal` request with status `200`, choose **Copy**, then **Copy as cURL**.
+   4. Open `tools/token-helper.html` from this repo in your browser, paste the copied cURL text, and click the button. It extracts just the Bearer token and copies it to your clipboard, entirely locally; nothing is sent anywhere.
+   5. Pass the token to `ekinerja_set_token` (or your client's secure credential entry, if it has one). Never paste the token into a chat, an issue, or a commit.
+
+   The token is short-lived, roughly 20-30 minutes, so file several dates in one session instead of one date per sign-in.
 
 Verify with `ekinerja_status`. A `200` returns your short profile; anything else means the session is missing or expired.
 
@@ -79,7 +86,7 @@ chmod 600 ~/.ekinerja_config.json
 | Tool | Arguments | What it does |
 |---|---|---|
 | `ekinerja_status` | — | Checks the session and returns the logged-in employee's short profile. |
-| `ekinerja_set_token` | `token` | Stores a Bearer JWT from `localStorage.token`. |
+| `ekinerja_set_token` | `token` | Stores a Bearer JWT taken from the `Authorization` header of a signed-in request (see Authenticate). |
 | `ekinerja_form_context` | `date` | One call before filling the form: active SKP, the RHK of each, and the activities already filed that day. |
 | `ekinerja_list_skp` | `date` | Lists active SKP for a date (`YYYY-MM-DD`, defaults to today). |
 | `ekinerja_list_rhk` | `skp_id` | Lists the RHK belonging to one SKP. |
@@ -135,6 +142,16 @@ Starts a local mock of the e-Kinerja API and runs the full workflow against it: 
 | `EKINERJA_EVIDENCE_DIR` | Evidence folder (overrides `evidence_dir` in the config). |
 
 `npm test` also runs `test/evidence.mjs`, which builds a made-up evidence folder with `.xlsx` recaps and checks the draft.
+
+### Filing guidance (verified in production use, 18 Dec 2026)
+
+- **30-day hard limit.** The API rejects a daily activity older than 30 days with `Batas pengisian kinerja harian adalah 30 hari`. Exactly 30 days old still passes; 31 days fails. File a date no later than 30 days after it, and work oldest-first when clearing a backlog.
+- **Check before filing.** Always read the date first with `ekinerja_get_daily_activities` to avoid duplicates, and read it back after filing to confirm the entry count and IDs.
+- **8 net hours per day.** A full day is 8 working hours, typically `08:00-12:00` plus `13:00-17:00` with the `12:00-13:00` break excluded. One activity fills both blocks, two activities split 4+4, and more activities split so the day still totals 8 hours. When an activity has a real scheduled time, keep it and extend the last entry to reach 8 hours.
+- **Keep `is_selesai: "0"`.** Marking an entry finished locks its Rencana Aksi; leave it open unless you mean to close it.
+- **Description limit.** Keep `kegiatan` at or under 250 characters.
+- **Evidence.** Put a real evidence link in `bukti_eviden` (Drive file, document, or meeting link) instead of leaving it empty.
+- **CSRF.** For Bearer requests the Sanctum handshake may not return an `XSRF-TOKEN` cookie; that is fine, proceed without CSRF headers and keep the `Referer`.
 
 ## How it works
 
