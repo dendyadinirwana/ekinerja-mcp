@@ -4,7 +4,11 @@ NODE=""
 for c in "$(command -v node 2>/dev/null)" /opt/homebrew/bin/node /usr/local/bin/node \
   "$HOME/.volta/bin/node" "$HOME/.fnm/aliases/default/bin/node" \
   "$HOME"/.nvm/versions/node/*/bin/node \
-  "$HOME/Library/Application Support/fnm/node-versions"/*/installation/bin/node; do
+  "$HOME/Library/Application Support/fnm/node-versions"/*/installation/bin/node \
+  "$HOME/.local/share/mise/installs/node"/*/bin/node \
+  "$HOME/.asdf/shims/node" "$HOME/.nodenv/shims/node" \
+  "$HOME/.local/bin/node" "$HOME/bin/node" \
+  /opt/local/bin/node; do
   if [ -n "$c" ] && [ -x "$c" ]; then NODE="$c"; break; fi
 done
 if [ -z "$NODE" ]; then
