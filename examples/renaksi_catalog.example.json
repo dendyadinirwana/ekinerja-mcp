@@ -1,0 +1,26 @@
+[
+  {
+    "id": "<renaksi_id>",
+    "rhk_id": "<rhk_id>",
+    "deskripsi": "Tersedianya Data, Bahan, dan Analisis sesuai Kebutuhan Pimpinan",
+    "satuan": "Dokumen",
+    "keywords": [
+      "data",
+      "bahan",
+      "analisis",
+      "paparan"
+    ]
+  },
+  {
+    "id": "<renaksi_id>",
+    "rhk_id": "<rhk_id>",
+    "deskripsi": "Tugas direktif pimpinan",
+    "satuan": "Kegiatan",
+    "keywords": [
+      "undangan",
+      "arahan",
+      "direktif"
+    ],
+    "default": true
+  }
+]

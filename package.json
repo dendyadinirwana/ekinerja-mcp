@@ -1,7 +1,6 @@
 {
   "name": "ekinerja-bkn-mcp",
   "version": "1.1.0",
-  "private": true,
   "description": "Model Context Protocol (MCP) server for e-Kinerja BKN (kinerja.bkn.go.id) - SKP, RHK, Renaksi, and daily activity reporting over stdio.",
   "main": "index.js",
   "bin": {
@@ -26,5 +25,20 @@
   ],
   "license": "UNLICENSED",
   "dependencies": {},
-  "devDependencies": {}
+  "devDependencies": {},
+  "files": [
+    "index.js",
+    "README.md",
+    "tools/token-helper.html",
+    "examples/",
+    ".mcp.json.example"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dendyadinirwana/ekinerja-mcp.git"
+  },
+  "homepage": "https://github.com/dendyadinirwana/ekinerja-mcp#readme",
+  "publishConfig": {
+    "access": "public"
+  }
 }

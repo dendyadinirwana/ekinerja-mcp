@@ -30,20 +30,45 @@ A dependency-free [Model Context Protocol](https://modelcontextprotocol.io) serv
 
 ## Quick start
 
+No install needed once the package is on npm — point your MCP client
+at `npx`:
+
+```json
+{
+  "mcpServers": {
+    "ekinerja-bkn": {
+      "command": "npx",
+      "args": ["-y", "ekinerja-bkn-mcp"]
+    }
+  }
+}
+```
+
+A ready-to-copy version is in `.mcp.json.example`. Per client:
+
+- **Claude Code:** `claude mcp add ekinerja-bkn -- npx -y ekinerja-bkn-mcp`
+- **Codex:** add the `mcpServers` block above to `~/.codex/config.toml` as `[mcp_servers.ekinerja-bkn]` with `command = "npx"` and `args = ["-y", "ekinerja-bkn-mcp"]`.
+- **Cursor / Claude Desktop / other stdio clients:** paste the `mcpServers` block into the client's MCP settings.
+- **Muse (Meta):** use the adapter in `muse/` — see `muse/README.md`. It authenticates through Muse's Secure Vault instead of a local config file.
+
+From source instead:
+
 ```bash
-git clone git@github.com:dendyadinirwana/ekinerja-mcp.git
+git clone https://github.com/dendyadinirwana/ekinerja-mcp.git
 cd ekinerja-mcp
 node --check index.js
 npm test          # offline protocol handshake, no API calls
 ```
 
 There is nothing to install — the server has no dependencies.
+Maintainers publish with `npm publish` (the package is publish-ready:
+`bin`, `files`, and `publishConfig` are set in `package.json`).
 
 ## Configuration
 
 ### Register the server with an MCP client
 
-Point your client at the absolute path of `index.js`:
+With the npm package, `npx` is enough (see Quick start). From a source checkout, point your client at the absolute path of `index.js`:
 
 ```json
 {
