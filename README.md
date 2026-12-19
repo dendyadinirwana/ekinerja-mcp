@@ -306,3 +306,41 @@ Playwright membuka ASN Digital, klik `#btn-login`, isi `#username` dan
 Token tidak dicari di localStorage. Kredensial dibaca dari
 `~/.ekinerja_safecard.json` (chmod 600) atau `.env` lokal, lihat
 `.env.example`. File `.env` dan safecard tidak pernah di-commit.
+
+### Cara mendapatkan secret OTP 32 karakter
+
+Script login membuat kode MFA sendiri dari secret TOTP 32 karakter.
+Secret itu hanya ditampilkan **sekali**, waktu MFA pertama kali
+diaktifkan atau di-reset di ASN Digital. Kalau dulu kamu langsung scan
+QR tanpa menyimpan secret-nya, kamu harus reset MFA untuk mendapatkan
+secret baru.
+
+Langkahnya:
+
+1. Login ASN Digital seperti biasa, buka pengaturan keamanan / MFA
+   akun kamu, pilih aktifkan atau reset MFA (authenticator app).
+2. Halaman setup menampilkan QR code dan, di bawah atau di sampingnya,
+   teks secret 32 karakter (huruf A-Z dan angka 2-7), kadang di balik
+   tautan "tidak bisa scan" / "masukkan kunci secara manual".
+3. **Simpan secret 32 karakter itu sekarang juga** di tempat aman,
+   misalnya password manager. Ini satu-satunya kesempatan melihatnya.
+   Siapa pun yang memegang secret ini bisa membuat kode OTP kamu
+   selamanya, jadi jangan kirim ke chat, email, atau situs generator
+   OTP pihak ketiga seperti 2fa.live.
+4. Daftarkan secret yang sama ke Google Authenticator seperti biasa:
+   scan QR-nya, atau pilih "Masukkan kunci penyiapan" lalu tempel
+   secret 32 karakter itu. Dengan begitu HP kamu dan script memakai
+   kunci yang sama dan menghasilkan kode yang sama.
+5. Selesaikan verifikasi MFA di halaman setup dengan kode 6 digit dari
+   Google Authenticator supaya MFA-nya aktif.
+6. Isi secret yang sama ke safecard lokal kamu
+   (`~/.ekinerja_safecard.json`, chmod 600) atau `.env` lokal
+   (`EKINERJA_TOTP_SECRET`), lihat `.env.example`. File itu jangan
+   pernah di-commit.
+7. Uji: jalankan `node tools/login-ekinerja.mjs`. Kalau OTP ditolak,
+   biasanya secret di safecard tidak sama dengan yang terdaftar, atau
+   jam komputer tidak sinkron. Samakan dulu, baru coba lagi.
+
+Ingat: reset MFA mengganti secret lama. Sesudah reset, Google
+Authenticator dan safecard harus sama-sama memakai secret baru,
+kalau tidak salah satunya akan selalu ditolak.
