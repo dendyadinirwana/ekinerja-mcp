@@ -17,3 +17,5 @@ yarn-error.log*
 dist/
 tmp/
 *.log
+!.env.example
+.ekinerja_safecard.json

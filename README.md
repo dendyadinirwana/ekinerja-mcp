@@ -295,3 +295,14 @@ dicetak dan tidak diekspos sebagai tool MCP. Butuh Node 22+ dan Chrome/Edge.
 ```bash
 node tools/auto-login.mjs
 ```
+
+### Login Playwright (jalur utama)
+
+`tools/login-ekinerja.mjs` adalah jalur login yang terbukti jalan:
+Playwright membuka ASN Digital, klik `#btn-login`, isi `#username` dan
+`#password`, klik `#kc-login`, isi OTP dari secret TOTP lokal ke
+`input[name="otp"]`, lalu menangkap Bearer token dari header
+`Authorization` request API e-Kinerja (mis. `profil_awal` status 200).
+Token tidak dicari di localStorage. Kredensial dibaca dari
+`~/.ekinerja_safecard.json` (chmod 600) atau `.env` lokal, lihat
+`.env.example`. File `.env` dan safecard tidak pernah di-commit.
